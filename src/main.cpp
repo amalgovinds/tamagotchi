@@ -48,10 +48,14 @@
 
 constexpr int SDA_PIN = 6;
 constexpr int SCL_PIN = 7;
+constexpr int BUZZER_PIN = 10;
+
+// Flip to true if you have a 3-pin active-LOW buzzer module that beeps nonstop on boot
+constexpr bool BUZZER_ACTIVE_LOW = false;
 constexpr unsigned long DEBOUNCE_MS = 40;
 
 U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE, SCL_PIN, SDA_PIN);
-// Swap to U8G2_SH1106_128X64_NONAME_F_HW_I2C if your screen uses the SH1106 driver
+// Use U8G2_SH1106_128X64_NONAME_F_HW_I2C if your 1.3" screen needed SH1106 earlier
 
 struct Button {
   int pin;
@@ -70,12 +74,26 @@ Button buttons[3] = {
 
 const char* lastPressed = "Press A, B, or C";
 
+void setBuzzer(bool on) {
+  bool level = BUZZER_ACTIVE_LOW ? !on : on;
+  digitalWrite(BUZZER_PIN, level ? HIGH : LOW);
+}
+
+void beepPattern(int count, int onMs, int offMs) {
+  for (int i = 0; i < count; i++) {
+    setBuzzer(true);
+    delay(onMs);
+    setBuzzer(false);
+    if (i + 1 < count) delay(offMs);
+  }
+}
+
 void drawStatus() {
   u8g2.clearBuffer();
   u8g2.drawFrame(0, 0, 128, 64);
 
   u8g2.setFont(u8g2_font_6x10_tr);
-  u8g2.drawStr(7, 16, "BUTTONS + OLED TEST");
+  u8g2.drawStr(8, 16, "INPUT + BUZZER TEST");
   u8g2.drawHLine(4, 20, 120);
 
   u8g2.setFont(u8g2_font_ncenB08_tr);
@@ -94,6 +112,9 @@ void setup() {
   Serial.begin(115200);
   delay(500);
 
+  pinMode(BUZZER_PIN, OUTPUT);
+  setBuzzer(false);
+
   for (int i = 0; i < 3; i++) {
     pinMode(buttons[i].pin, INPUT_PULLUP);
   }
@@ -102,7 +123,7 @@ void setup() {
   u8g2.begin();
   drawStatus();
 
-  Serial.println("Buttons + OLED test ready.");
+  Serial.println("Buttons + Active Buzzer test ready.");
 }
 
 void loop() {
@@ -130,6 +151,10 @@ void loop() {
         Serial.println(buttons[i].count);
 
         drawStatus();
+
+        if (i == 0) beepPattern(1, 30, 0);        // A: single crisp click
+        else if (i == 1) beepPattern(2, 30, 50);  // B: double confirm blip
+        else beepPattern(1, 120, 0);              // C: longer cancel buzz
       }
     }
   }
